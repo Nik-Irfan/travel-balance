@@ -1,0 +1,77 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Currency Balance Tracker</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#163300"><style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#fff;color:#163300}
+.wrap{max-width:520px;margin:auto;padding:20px 16px 40px}header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:22px;margin:0}.sub{color:#6b6f6b;font-size:13px;margin-top:4px}
+.card{background:#f2f7ee;border-radius:24px;padding:20px;margin-top:16px}.white{background:#fff;border:1px solid #e7e7e7}
+.label{font-size:13px;color:#454745;font-weight:600}.big{font-size:42px;font-weight:800;letter-spacing:-1px;margin:6px 0}
+.pill{border:0;border-radius:999px;padding:14px 20px;font-weight:700;font-size:16px;cursor:pointer;background:#9fe870;color:#163300;width:100%}
+.pill:active{transform:scale(.98)}.ghost{background:#e2f6d5;width:auto;padding:9px 16px;font-size:14px}
+input,select{width:100%;padding:14px;border:1px solid #d8d8d8;border-radius:14px;font-size:17px;background:#fff;color:#163300}
+.row{display:flex;gap:10px}.row>*{flex:1}.wallet{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-bottom:1px solid #eee;cursor:pointer}
+.hist{display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid #eee;cursor:pointer}.muted{color:#6b6f6b;font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2e7d32}.dot.off{background:#c0392b}
+dialog{border:0;border-radius:24px;padding:22px;width:min(92vw,440px)}dialog::backdrop{background:rgba(0,0,0,.4)}
+label{font-size:13px;font-weight:600;display:block;margin:14px 0 6px}.danger{background:#ffe8e5;color:#c0392b}
+@media(prefers-color-scheme:dark){body{background:#0d1411;color:#e9f3ed}.card{background:#1a2420}.white{background:#1a2420;border-color:#2a3630}input,select{background:#0d1411;color:#e9f3ed;border-color:#2a3630}.label,.muted,.sub{color:#a9b8af}dialog{background:#1a2420;color:#e9f3ed}}
+</style></head><body><div class="wrap">
+<header><div><h1>Balance Tracker</h1><div class="sub"><span id="dot" class="dot"></span> <span id="net">Online</span> · <span id="rateTxt"></span></div></div><button class="pill ghost" onclick="fetchRate(true)">↻ Rate</button></header>
+
+<div class="card"><div class="label">Total balance left</div><div class="big" id="total">RM 0.00</div><div class="muted" id="totalJpy"></div></div>
+
+<div class="card white"><div style="display:flex;justify-content:space-between;align-items:center"><b>Wallets</b><button class="pill ghost" onclick="openWallet()">+ Add</button></div><div id="wallets"></div></div>
+
+<div class="card white"><b>Add spending</b>
+<label>Wallet</label><select id="spWallet"></select>
+<label>Amount</label><div class="row"><input id="amt" inputmode="decimal" placeholder="0"><select id="cur" style="flex:.45"><option>JPY</option><option>MYR</option></select></div>
+<label>Description (optional)</label><input id="desc" placeholder="Konbini">
+<p class="muted" id="preview"></p><button class="pill" onclick="addSpend()">Add record</button></div>
+
+<div class="card white"><b>History</b> <span class="muted" id="spent"></span><div id="history"></div></div>
+<p class="muted" style="text-align:center">Rate: Frankfurter API · Data saved on this device</p></div>
+
+<dialog id="walletDlg"><h3 id="wTitle">Add wallet</h3><label>Name</label><input id="wName" placeholder="Cash / Maybank card">
+<label>Type</label><select id="wKind"><option value="cash">Cash</option><option value="card">Card</option></select>
+<label>Starting balance (RM)</label><input id="wStart" inputmode="decimal" placeholder="1000">
+<p><button class="pill" onclick="saveWallet()">Save</button></p><p><button class="pill ghost" style="width:100%" onclick="walletDlg.close()">Cancel</button></p>
+<p id="wDelWrap" style="display:none"><button class="pill danger" onclick="delWallet()">Delete wallet</button></p></dialog>
+
+<dialog id="histDlg"><h3>Record</h3><p id="hInfo" class="muted"></p><label>Description</label><input id="hDesc">
+<p><button class="pill" onclick="saveHist()">Save</button></p><p><button class="pill danger" onclick="delHist()">Delete record</button></p>
+<p><button class="pill ghost" style="width:100%" onclick="histDlg.close()">Cancel</button></p></dialog>
+
+<script>
+let S=JSON.parse(localStorage.getItem('cbt')||'null')||{rate:0.02592,rateAt:null,wallets:[{id:1,name:'Cash',kind:'cash',start:1000}],tx:[]};
+let editW=null,editH=null;const $=id=>document.getElementById(id);
+const save=()=>localStorage.setItem('cbt',JSON.stringify(S));
+const rm=n=>'RM '+n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const spentW=id=>S.tx.filter(t=>t.walletId==id).reduce((a,t)=>a+t.myr,0);
+function render(){save();let total=S.wallets.reduce((a,w)=>a+w.start-spentW(w.id),0);
+$('total').textContent=rm(total);$('totalJpy').textContent='≈ ¥'+Math.round(total/S.rate).toLocaleString()+' left';
+$('rateTxt').textContent='1 JPY = '+S.rate.toFixed(5)+' MYR'+(S.rateAt?' · '+new Date(S.rateAt).toLocaleString():' · cached');
+$('wallets').innerHTML=S.wallets.map(w=>`<div class="wallet" onclick="openWallet(${w.id})"><div><b>${w.name}</b><div class="muted">${w.kind} · start ${rm(w.start)}</div></div><b>${rm(w.start-spentW(w.id))}</b></div>`).join('')||'<p class="muted">No wallets yet</p>';
+$('spWallet').innerHTML=S.wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+let tot=S.tx.reduce((a,t)=>a+t.myr,0);$('spent').textContent='· total spent '+rm(tot);
+$('history').innerHTML=S.tx.slice().reverse().map(t=>{let w=S.wallets.find(x=>x.id==t.walletId);return `<div class="hist" onclick="openHist(${t.id})"><div><b>${t.desc||'Spending'}</b><div class="muted">${w?w.name:'—'} · ${new Date(t.at).toLocaleString()}</div></div><div style="text-align:right"><b>-${rm(t.myr)}</b><div class="muted">¥${Math.round(t.myr/S.rate).toLocaleString()}</div></div></div>`}).join('')||'<p class="muted">No records yet</p>';preview()}
+function preview(){let a=parseFloat($('amt').value)||0,myr=$('cur').value=='JPY'?a*S.rate:a;
+$('preview').textContent=a?($('cur').value=='JPY'?`¥${a.toLocaleString()} = ${rm(myr)}`:`${rm(a)} = ¥${Math.round(a/S.rate).toLocaleString()}`):''}
+$('amt').oninput=preview;$('cur').onchange=preview;
+function addSpend(){let a=parseFloat($('amt').value);if(!a||!$('spWallet').value)return alert('Enter amount and wallet');
+S.tx.push({id:Date.now(),walletId:+$('spWallet').value,myr:$('cur').value=='JPY'?a*S.rate:a,desc:$('desc').value.trim(),at:Date.now()});
+$('amt').value='';$('desc').value='';render()}
+function openWallet(id){editW=id||null;let w=S.wallets.find(x=>x.id==id);
+$('wTitle').textContent=w?'Edit wallet':'Add wallet';$('wName').value=w?w.name:'';$('wKind').value=w?w.kind:'cash';$('wStart').value=w?w.start:'';
+$('wDelWrap').style.display=w?'block':'none';walletDlg.showModal()}
+function saveWallet(){let name=$('wName').value.trim(),start=parseFloat($('wStart').value)||0;if(!name)return alert('Enter name');
+if(editW){Object.assign(S.wallets.find(x=>x.id==editW),{name,kind:$('wKind').value,start})}else S.wallets.push({id:Date.now(),name,kind:$('wKind').value,start});
+walletDlg.close();render()}
+function delWallet(){if(confirm('Delete wallet and its records?')){S.wallets=S.wallets.filter(w=>w.id!=editW);S.tx=S.tx.filter(t=>t.walletId!=editW);walletDlg.close();render()}}
+function openHist(id){editH=id;let t=S.tx.find(x=>x.id==id);$('hDesc').value=t.desc||'';$('hInfo').textContent=rm(t.myr)+' · '+new Date(t.at).toLocaleString();histDlg.showModal()}
+function saveHist(){S.tx.find(x=>x.id==editH).desc=$('hDesc').value.trim();histDlg.close();render()}
+function delHist(){S.tx=S.tx.filter(x=>x.id!=editH);histDlg.close();render()}
+async function fetchRate(manual){try{let r=await fetch('https://api.frankfurter.app/latest?from=JPY&to=MYR');let d=await r.json();
+if(d.rates&&d.rates.MYR){S.rate=d.rates.MYR;S.rateAt=Date.now();render();if(manual)alert('Rate updated: 1 JPY = '+S.rate.toFixed(5)+' MYR')}}catch(e){if(manual)alert('Offline — using cached rate '+S.rate.toFixed(5))}}
+function net(){ $('net').textContent=navigator.onLine?'Online':'Offline';$('dot').className='dot'+(navigator.onLine?'':' off'); if(navigator.onLine)fetchRate()}
+addEventListener('online',net);addEventListener('offline',net);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();net();
+</script></body></html>
