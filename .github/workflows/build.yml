@@ -24,19 +24,40 @@ jobs:
         run: |
           unzip -o travel-balance-project-v1.1.1.zip -d extracted
           unzip -o travel-balance-v1.2.1-update.zip -d update
-          FILE=$(find extracted -name "settings.gradle*" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
-          if [ -z "$FILE" ]; then
-            echo "::error::Android project not found in travel-balance-project-v1.1.1.zip"
-            exit 1
+          echo "--- gradle files in zip ---"
+          find extracted -name "*.gradle" -o -name "*.gradle.kts" | sort
+          MANIFEST=$(find extracted -path "*/app/src/main/AndroidManifest.xml" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
+          if [ -n "$MANIFEST" ]; then
+            DIR=${MANIFEST%/app/src/main/AndroidManifest.xml}
+          else
+            FILE=$(find extracted -name "settings.gradle*" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
+            if [ -z "$FILE" ]; then
+              echo "::error::Android project not found in travel-balance-project-v1.1.1.zip"
+              exit 1
+            fi
+            DIR=$(dirname "$FILE")
           fi
-          DIR=$(dirname "$FILE")
+          if [ -f "$DIR/settings.gradle.kts" ]; then
+            SETTINGS="$DIR/settings.gradle.kts"
+          elif [ -f "$DIR/settings.gradle" ]; then
+            SETTINGS="$DIR/settings.gradle"
+          else
+            SETTINGS="$DIR/settings.gradle"
+            echo 'rootProject.name = "TravelBalance"' > "$SETTINGS"
+          fi
+          if [ -f "$DIR/app/build.gradle.kts" ]; then
+            APP_GRADLE="$DIR/app/build.gradle.kts"
+          else
+            APP_GRADLE="$DIR/app/build.gradle"
+          fi
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
-          echo "SETTINGS_FILE=$FILE" >> "$GITHUB_ENV"
+          echo "SETTINGS_FILE=$SETTINGS" >> "$GITHUB_ENV"
+          echo "APP_GRADLE=$APP_GRADLE" >> "$GITHUB_ENV"
           echo "Project folder: $DIR"
-          echo "--- settings file ---"
-          cat "$FILE"
-          echo "--- project files ---"
-          find "$DIR" -maxdepth 2 -type f | sort
+          echo "--- settings file: $SETTINGS ---"
+          cat "$SETTINGS"
+          echo "--- app build file: $APP_GRADLE ---"
+          cat "$APP_GRADLE"
           cp update/app/src/main/java/com/nikirfan/travelbalance/*.kt "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
           ls "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
 
@@ -52,13 +73,24 @@ jobs:
 
       - name: Set version 1.2.1
         run: |
-          perl -i -pe 's/(versionCode\s*=?\s*)(\d+)/$1 . ($2 + 1)/e' "$PROJECT_DIR/app/build.gradle"
-          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.2.1\""/e' "$PROJECT_DIR/app/build.gradle"
-          grep -E "versionCode|versionName" "$PROJECT_DIR/app/build.gradle" || true
+          perl -i -pe 's/(versionCode\s*=?\s*)(\d+)/$1 . ($2 + 1)/e' "$APP_GRADLE"
+          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.2.1\""/e' "$APP_GRADLE"
+          grep -E "versionCode|versionName" "$APP_GRADLE" || true
 
       - name: Fix duplicate Kotlin
         run: |
-          cat >> "$PROJECT_DIR/app/build.gradle" <<'EOF'
+          if [ "${APP_GRADLE##*.}" = "kts" ]; then
+            cat >> "$APP_GRADLE" <<'EOF'
+          configurations.all {
+              resolutionStrategy {
+                  force("org.jetbrains.kotlin:kotlin-stdlib:1.8.22")
+                  force("org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22")
+                  force("org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22")
+              }
+          }
+          EOF
+          else
+            cat >> "$APP_GRADLE" <<'EOF'
           configurations.all {
               resolutionStrategy {
                   force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
@@ -67,6 +99,7 @@ jobs:
               }
           }
           EOF
+          fi
 
       - name: Build debug APK
         run: cd "$PROJECT_DIR" && gradle :app:assembleDebug
