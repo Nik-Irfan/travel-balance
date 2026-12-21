@@ -15,10 +15,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+      - name: Find Android project
+        run: |
+          echo "Files in repo:"
+          find . -maxdepth 3 -type f | sort
+          FILE=$(find . -name settings.gradle -print -quit)
+          if [ -z "$FILE" ]; then
+            echo "::error::Android project missing. Upload app folder, settings.gradle and build.gradle from the v1.2.0 zip."
+            exit 1
+          fi
+          DIR=$(dirname "$FILE")
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "Project folder: $DIR"
       - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+        run: cd "$PROJECT_DIR" && gradle assembleDebug --stacktrace
       - name: Rename with release number
-        run: cp app/build/outputs/apk/debug/app-debug.apk travel-balance-v1.2.0.apk
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
           name: travel-balance-v1.2.0
