@@ -17,11 +17,20 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Unzip project
-        run: unzip -o travel-balance-project.zip -d project
+        run: |
+          ZIP=$(ls travel-balance-project-v*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$ZIP" ]; then ZIP="travel-balance-project.zip"; fi
+          echo "Using zip: $ZIP"
+          unzip -o "$ZIP" -d project
+          VERSION=$(grep -o 'versionName = "[^"]*"' project/app/build.gradle.kts | cut -d'"' -f2)
+          echo "App version: $VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Build debug APK
         working-directory: project
         run: gradle assembleDebug --no-daemon
+      - name: Rename APK with version
+        run: cp project/app/build/outputs/apk/debug/app-debug.apk "travel-balance-v${VERSION}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-apk
-          path: project/app/build/outputs/apk/debug/app-debug.apk
+          name: travel-balance-apk-v${{ env.VERSION }}
+          path: travel-balance-v${{ env.VERSION }}.apk
