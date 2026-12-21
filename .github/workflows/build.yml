@@ -18,10 +18,17 @@ jobs:
       - name: Find Android project
         run: |
           echo "Files in repo:"
-          find . -maxdepth 3 -type f | sort
+          find . -maxdepth 2 -type f | sort
           FILE=$(find . -name settings.gradle -print -quit)
           if [ -z "$FILE" ]; then
-            echo "::error::Android project missing. Upload app folder, settings.gradle and build.gradle from the v1.2.0 zip."
+            ZIP=$(ls -t *.zip | head -1)
+            echo "No project found, unzipping: $ZIP"
+            unzip -o "$ZIP" -d extracted
+            FILE=$(find extracted -name settings.gradle -print -quit)
+          fi
+          if [ -z "$FILE" ]; then
+            echo "::error::settings.gradle not found inside zip either"
+            find extracted -type f | sort
             exit 1
           fi
           DIR=$(dirname "$FILE")
