@@ -1,9 +1,8 @@
 name: Build APK
-
 on:
-  push:
   workflow_dispatch:
-
+  push:
+    branches: [main]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -12,25 +11,15 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
-      - name: Unzip project
-        run: |
-          ZIP=$(ls travel-balance-project-v*.zip 2>/dev/null | sort -V | tail -n 1)
-          if [ -z "$ZIP" ]; then ZIP="travel-balance-project.zip"; fi
-          echo "Using zip: $ZIP"
-          unzip -o "$ZIP" -d project
-          VERSION=$(grep -o 'versionName = "[^"]*"' project/app/build.gradle.kts | cut -d'"' -f2)
-          echo "App version: $VERSION"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          gradle-version: '8.7'
       - name: Build debug APK
-        working-directory: project
-        run: gradle assembleDebug --no-daemon
-      - name: Rename APK with version
-        run: cp project/app/build/outputs/apk/debug/app-debug.apk "travel-balance-v${VERSION}.apk"
+        run: gradle assembleDebug --stacktrace
+      - name: Rename with release number
+        run: cp app/build/outputs/apk/debug/app-debug.apk travel-balance-v1.2.0.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-apk-v${{ env.VERSION }}
-          path: travel-balance-v${{ env.VERSION }}.apk
+          name: travel-balance-v1.2.0
+          path: travel-balance-v1.2.0.apk
