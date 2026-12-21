@@ -24,16 +24,31 @@ jobs:
         run: |
           unzip -o travel-balance-project-v1.1.1.zip -d extracted
           unzip -o travel-balance-v1.2.1-update.zip -d update
-          FILE=$(find extracted -name "settings.gradle*" | head -1)
+          FILE=$(find extracted -name "settings.gradle*" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
           if [ -z "$FILE" ]; then
             echo "::error::Android project not found in travel-balance-project-v1.1.1.zip"
             exit 1
           fi
           DIR=$(dirname "$FILE")
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+          echo "SETTINGS_FILE=$FILE" >> "$GITHUB_ENV"
           echo "Project folder: $DIR"
+          echo "--- settings file ---"
+          cat "$FILE"
+          echo "--- project files ---"
+          find "$DIR" -maxdepth 2 -type f | sort
           cp update/app/src/main/java/com/nikirfan/travelbalance/*.kt "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
           ls "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
+
+      - name: Register app module
+        run: |
+          if grep -Eq "include.*['\"]:?app['\"]" "$SETTINGS_FILE"; then
+            echo "app module already registered"
+          else
+            echo 'include(":app")' >> "$SETTINGS_FILE"
+            echo "app module added to settings"
+          fi
+          cat "$SETTINGS_FILE"
 
       - name: Set version 1.2.1
         run: |
@@ -54,7 +69,7 @@ jobs:
           EOF
 
       - name: Build debug APK
-        run: cd "$PROJECT_DIR" && gradle assembleDebug
+        run: cd "$PROJECT_DIR" && gradle :app:assembleDebug
 
       - name: Rename with release number
         run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.2.1.apk
