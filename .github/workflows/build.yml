@@ -34,8 +34,19 @@ jobs:
           DIR=$(dirname "$FILE")
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
           echo "Project folder: $DIR"
+      - name: Fix duplicate Kotlin
+        run: |
+          cat >> "$PROJECT_DIR/app/build.gradle" <<'EOF'
+          configurations.all {
+              resolutionStrategy {
+                  force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.22'
+                  force 'org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22'
+              }
+          }
+          EOF
       - name: Build debug APK
-        run: cd "$PROJECT_DIR" && gradle assembleDebug --stacktrace
+        run: cd "$PROJECT_DIR" && gradle assembleDebug
       - name: Rename with release number
         run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.2.0.apk
       - uses: actions/upload-artifact@v4
