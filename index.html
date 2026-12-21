@@ -1,0 +1,89 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Travel Balance</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#eef4e9"><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#eef4e9;color:#173d2a;font-family:Inter,system-ui,-apple-system,Roboto,sans-serif}
+.wrap{max-width:520px;margin:auto;padding:28px 22px 48px}header{display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:34px;margin:0;letter-spacing:-.5px}.sub{color:#6d7d72;font-size:17px;margin-top:5px}
+.icon{width:64px;height:64px;border-radius:50%;border:0;background:#dfeadb;color:#14532d;font-size:26px;cursor:pointer;flex:none}
+.card{background:#fff;border-radius:36px;padding:28px 26px;margin-top:30px}
+.top{display:flex;align-items:center;gap:12px}.label{letter-spacing:1.5px;font-weight:700;color:#6d7d72;font-size:15px;margin-right:auto}
+.swap{width:64px;height:64px;border-radius:50%;border:0;background:#dfeadb;color:#14532d;font-size:26px;cursor:pointer}
+.edit{height:64px;padding:0 34px;border-radius:999px;border:0;background:#dfeadb;color:#14532d;font-size:20px;font-weight:700;cursor:pointer}
+.big{font-size:56px;font-weight:800;color:#14532d;letter-spacing:-1.5px;margin:22px 0 8px;white-space:nowrap}
+.approx{font-size:22px;color:#6d7d72}.rate{font-size:16px;color:#6d7d72;margin-top:14px}
+.chips{display:flex;gap:8px;overflow:auto;padding:18px 2px 2px;scrollbar-width:none}.chip{border:0;border-radius:999px;padding:10px 18px;background:#dfeadb;color:#456052;font-weight:700;white-space:nowrap;cursor:pointer}.chip.on{background:#14532d;color:#fff}
+hr{border:0;border-top:1px solid #d5ddd0;margin:30px 0}
+.row{display:flex;align-items:center;gap:12px}h2{font-size:32px;margin:0;margin-right:auto;letter-spacing:-.5px}
+.seg{display:flex;background:#dfeadb;border-radius:999px;padding:5px}.seg button{border:0;background:transparent;padding:14px 24px;border-radius:999px;font-size:18px;font-weight:700;color:#6d7d72;cursor:pointer}.seg button.on{background:#7ee787;color:#173d2a}
+.amount{display:flex;align-items:baseline;margin-top:26px;border-bottom:1px solid #d5ddd0;padding-bottom:14px}
+.amount input{flex:1;min-width:0;border:0;background:transparent;outline:0;font-size:58px;font-weight:700;color:#173d2a}.amount input::placeholder{color:#a8b8ab}
+.cur{font-size:24px;font-weight:700;color:#6d7d72}.conv{font-size:21px;color:#6d7d72;margin-top:18px}.left{font-size:22px;font-weight:800;color:#14532d;margin-top:8px}
+.add{width:100%;height:76px;border:0;border-radius:999px;background:#dfeadb;color:#6d7d72;font-size:22px;font-weight:700;margin-top:26px;cursor:pointer}.add.ready{background:#9fe870;color:#163300}
+.histHead{display:flex;align-items:baseline;justify-content:space-between}.total{color:#6d7d72;font-size:17px}
+.empty{background:#dfeadb;border-radius:26px;padding:26px;color:#6d7d72;font-size:20px;margin-top:22px}
+.item{display:flex;justify-content:space-between;background:#fff;border-radius:24px;padding:18px 20px;margin-top:12px;cursor:pointer}.muted{color:#6d7d72;font-size:14px;margin-top:3px}
+dialog{border:0;border-radius:28px;padding:24px;width:min(92vw,440px);color:#173d2a}dialog::backdrop{background:rgba(20,40,30,.35)}
+label{font-size:13px;font-weight:700;display:block;margin:16px 0 6px}dialog input,dialog select{width:100%;padding:14px;border:1px solid #d5ddd0;border-radius:14px;font-size:17px}
+.btn{width:100%;height:58px;border:0;border-radius:999px;background:#9fe870;color:#163300;font-weight:800;font-size:17px;margin-top:16px;cursor:pointer}.btn2{background:#dfeadb;color:#456052}.danger{background:#ffe8e5;color:#c0392b}
+.wrow{display:flex;justify-content:space-between;padding:14px 0;border-bottom:1px solid #eee;cursor:pointer}
+@media(max-width:420px){.big{font-size:46px}h2{font-size:27px}.seg button{padding:12px 17px}.swap,.icon{width:54px;height:54px}.edit{height:54px;padding:0 24px}}
+</style></head><body><div class="wrap">
+<header><div><h1>Travel Balance</h1><div class="sub">Japan spending · v1.2.0</div></div><button class="icon" onclick="openManage()" aria-label="Settings">⚙︎</button></header>
+
+<div class="card"><div class="top"><div class="label" id="balLabel">BALANCE LEFT</div><button class="swap" onclick="toggleBal()" aria-label="Swap currency">⇄</button><button class="edit" onclick="openWallet(sel)">Edit</button></div>
+<div class="big" id="big">RM0.00</div><div class="approx" id="approx"></div><div class="rate" id="rateTxt"></div></div>
+
+<div class="chips" id="chips"></div>
+<hr>
+<div class="row"><h2>Add spending</h2><div class="seg"><button id="bJPY" class="on" onclick="setCur('JPY')">JPY</button><button id="bMYR" onclick="setCur('MYR')">MYR</button></div><button class="swap" onclick="setCur(cur=='JPY'?'MYR':'JPY')">⇄</button></div>
+<div class="amount"><input id="amt" inputmode="decimal" placeholder="0"><div class="cur" id="curTxt">JPY</div></div>
+<div class="conv" id="conv">= 0.00 MYR</div><div class="left" id="leftTxt"></div>
+<button class="add" id="addBtn" onclick="addSpend()">Add record</button>
+<hr>
+<div class="histHead"><h2>History</h2><div class="total" id="totalSpent"></div></div><div id="history"></div>
+</div>
+
+<dialog id="manageDlg"><h3 style="margin:0">Wallets</h3><div id="walletList"></div><button class="btn" onclick="manageDlg.close();openWallet()">+ Add wallet</button><button class="btn btn2" onclick="manageDlg.close()">Close</button></dialog>
+<dialog id="walletDlg"><h3 id="wTitle" style="margin:0">Edit</h3><label>Name</label><input id="wName" placeholder="Cash / Maybank card"><label>Type</label><select id="wKind"><option value="cash">Cash</option><option value="card">Card</option></select><label>Starting balance (RM)</label><input id="wStart" inputmode="decimal"><button class="btn" onclick="saveWallet()">Save</button><button class="btn btn2" onclick="walletDlg.close()">Cancel</button><button class="btn danger" id="wDel" onclick="delWallet()">Delete wallet</button></dialog>
+<dialog id="histDlg"><h3 style="margin:0">Record</h3><p class="muted" id="hInfo"></p><label>Description</label><input id="hDesc" placeholder="Konbini"><button class="btn" onclick="saveHist()">Save</button><button class="btn danger" onclick="delHist()">Delete record</button><button class="btn btn2" onclick="histDlg.close()">Cancel</button></dialog>
+
+<script>
+let S=JSON.parse(localStorage.getItem('cbt')||'null')||{rate:.02588,rateAt:null,rateDate:null,wallets:[{id:1,name:'Cash',kind:'cash',start:4300}],tx:[]};
+let sel=S.wallets[0]?.id,cur='JPY',balJPY=false,editW=null,editH=null;const $=i=>document.getElementById(i);
+const fmt=n=>n.toLocaleString('en-MY',{minimumFractionDigits:2,maximumFractionDigits:2});
+const spent=id=>S.tx.filter(t=>t.walletId==id).reduce((a,t)=>a+t.myr,0);
+const wallet=()=>S.wallets.find(w=>w.id==sel)||S.wallets[0];
+const left=()=>{let w=wallet();return w?w.start-spent(w.id):0};
+function render(){localStorage.setItem('cbt',JSON.stringify(S));let w=wallet();if(w)sel=w.id;let L=left();
+$('balLabel').textContent=(w?w.name.toUpperCase()+' · ':'')+'BALANCE LEFT';
+$('big').textContent=balJPY?'¥'+Math.round(L/S.rate).toLocaleString():'RM'+fmt(L);
+$('approx').textContent=balJPY?'approx RM'+fmt(L)+' left':'approx ¥'+Math.round(L/S.rate).toLocaleString()+' left';
+$('rateTxt').textContent='1 JPY = '+S.rate.toFixed(5)+' MYR'+(S.rateDate?' · rate '+new Date(S.rateDate+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'')+(S.rateAt?' · synced '+new Date(S.rateAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):' · cached');
+$('chips').innerHTML=S.wallets.map(x=>`<button class="chip ${x.id==sel?'on':''}" onclick="sel=${x.id};render()">${x.name} · RM${fmt(x.start-spent(x.id))}</button>`).join('');
+$('walletList').innerHTML=S.wallets.map(x=>`<div class="wrow" onclick="manageDlg.close();openWallet(${x.id})"><span><b>${x.name}</b><div class="muted">${x.kind}</div></span><b>RM${fmt(x.start-spent(x.id))}</b></div>`).join('');
+let tot=S.tx.filter(t=>t.walletId==sel).reduce((a,t)=>a+t.myr,0);$('totalSpent').textContent='Total spent RM'+fmt(tot);
+let tx=S.tx.filter(t=>t.walletId==sel).slice().reverse();
+$('history').innerHTML=tx.length?tx.map(t=>`<div class="item" onclick="openHist(${t.id})"><div><b>${t.desc||'Spending'}</b><div class="muted">${new Date(t.at).toLocaleString()}</div></div><div style="text-align:right"><b>-RM${fmt(t.myr)}</b><div class="muted">¥${Math.round(t.myr/S.rate).toLocaleString()}</div></div></div>`).join(''):'<div class="empty">No spending yet</div>';
+preview()}
+function preview(){let a=parseFloat($('amt').value)||0,myr=cur=='JPY'?a*S.rate:a;
+$('conv').textContent=cur=='JPY'?'= '+fmt(myr)+' MYR':'= ¥'+Math.round(a/S.rate).toLocaleString();
+$('leftTxt').textContent=fmt(left()-myr)+' MYR left after this';$('addBtn').className='add'+(a?' ready':'')}
+$('amt').oninput=preview;
+function setCur(c){let a=parseFloat($('amt').value);if(a)$('amt').value=c=='JPY'?Math.round(a/S.rate):(a*S.rate).toFixed(2);cur=c;$('bJPY').className=c=='JPY'?'on':'';$('bMYR').className=c=='MYR'?'on':'';$('curTxt').textContent=c;preview()}
+function toggleBal(){balJPY=!balJPY;render()}
+function addSpend(){let a=parseFloat($('amt').value);if(!a||!wallet())return;$('amt').value='';
+S.tx.push({id:Date.now(),walletId:sel,myr:cur=='JPY'?a*S.rate:a,desc:'',at:Date.now()});render()}
+function openManage(){render();manageDlg.showModal()}
+function openWallet(id){editW=id||null;let w=S.wallets.find(x=>x.id==id);$('wTitle').textContent=w?'Edit wallet':'Add wallet';
+$('wName').value=w?w.name:'';$('wKind').value=w?w.kind:'cash';$('wStart').value=w?w.start:'';$('wDel').style.display=w?'block':'none';walletDlg.showModal()}
+function saveWallet(){let name=$('wName').value.trim(),start=parseFloat($('wStart').value)||0;if(!name)return;
+if(editW)Object.assign(S.wallets.find(x=>x.id==editW),{name,kind:$('wKind').value,start});
+else{let id=Date.now();S.wallets.push({id,name,kind:$('wKind').value,start});sel=id}walletDlg.close();render()}
+function delWallet(){if(confirm('Delete wallet and its records?')){S.wallets=S.wallets.filter(w=>w.id!=editW);S.tx=S.tx.filter(t=>t.walletId!=editW);sel=S.wallets[0]?.id;walletDlg.close();render()}}
+function openHist(id){editH=id;let t=S.tx.find(x=>x.id==id);$('hDesc').value=t.desc||'';$('hInfo').textContent='RM'+fmt(t.myr)+' · '+new Date(t.at).toLocaleString();histDlg.showModal()}
+function saveHist(){S.tx.find(x=>x.id==editH).desc=$('hDesc').value.trim();histDlg.close();render()}
+function delHist(){S.tx=S.tx.filter(x=>x.id!=editH);histDlg.close();render()}
+async function fetchRate(){try{let d=await(await fetch('https://api.frankfurter.app/latest?from=JPY&to=MYR')).json();
+if(d.rates?.MYR){S.rate=d.rates.MYR;S.rateDate=d.date;S.rateAt=Date.now();render()}}catch(e){}}
+addEventListener('online',fetchRate);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();fetchRate();
+</script></body></html>
