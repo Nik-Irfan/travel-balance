@@ -19,15 +19,15 @@ jobs:
         run: |
           echo "Files in repo:"
           find . -maxdepth 2 -type f | sort
-          FILE=$(find . -name settings.gradle -print -quit)
+          ZIP=travel-balance-project-v1.1.1.zip
+          echo "Unzipping: $ZIP"
+          unzip -o "$ZIP" -d extracted
+          FILE=$(find extracted -name settings.gradle -print -quit)
           if [ -z "$FILE" ]; then
-            ZIP=$(ls -t *.zip | head -1)
-            echo "No project found, unzipping: $ZIP"
-            unzip -o "$ZIP" -d extracted
-            FILE=$(find extracted -name settings.gradle -print -quit)
+            FILE=$(find extracted -name settings.gradle.kts -print -quit)
           fi
           if [ -z "$FILE" ]; then
-            echo "::error::settings.gradle not found inside zip either"
+            echo "::error::settings.gradle not found inside zip"
             find extracted -type f | sort
             exit 1
           fi
@@ -36,7 +36,8 @@ jobs:
           echo "Project folder: $DIR"
       - name: Fix duplicate Kotlin
         run: |
-          cat >> "$PROJECT_DIR/app/build.gradle" <<'EOF'
+          if [ -f "$PROJECT_DIR/app/build.gradle" ]; then
+            cat >> "$PROJECT_DIR/app/build.gradle" <<'EOF'
           configurations.all {
               resolutionStrategy {
                   force 'org.jetbrains.kotlin:kotlin-stdlib:1.8.22'
@@ -45,11 +46,12 @@ jobs:
               }
           }
           EOF
+          fi
       - name: Build debug APK
         run: cd "$PROJECT_DIR" && gradle assembleDebug
       - name: Rename with release number
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.2.0.apk
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.1.1.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-v1.2.0
-          path: travel-balance-v1.2.0.apk
+          name: travel-balance-v1.1.1
+          path: travel-balance-v1.1.1.apk
