@@ -20,10 +20,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip old project and v1.2.5 update
+      - name: Unzip old project and v1.3.0 update
         run: |
           unzip -o travel-balance-project-v1.1.1.zip -d extracted
-          unzip -o travel-balance-v1.2.5-update.zip -d update
+          unzip -o travel-balance-v1.3.0-update.zip -d update
           echo "--- gradle files in zip ---"
           find extracted -name "*.gradle" -o -name "*.gradle.kts" | sort
           MANIFEST=$(find extracted -path "*/app/src/main/AndroidManifest.xml" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
@@ -61,6 +61,53 @@ jobs:
           cp -r update/app/src/main/. "$DIR/app/src/main/"
           ls "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
 
+      - name: Register small widget
+        run: |
+          python3 - <<'PYEOF'
+          import glob, os, re, sys
+          project = os.environ["PROJECT_DIR"]
+          manifest = os.path.join(project, "app/src/main/AndroidManifest.xml")
+          text = open(manifest).read()
+          if "BalanceWidgetSmall" not in text:
+              receiver = (
+                  '        <receiver android:name=".BalanceWidgetSmall" '
+                  'android:exported="false" android:label="Travel Balance Small">\n'
+                  '            <intent-filter>\n'
+                  '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+                  '            </intent-filter>\n'
+                  '            <meta-data android:name="android.appwidget.provider" '
+                  'android:resource="@xml/widget_balance_small_info" />\n'
+                  '        </receiver>\n'
+              )
+              if "</application>" not in text:
+                  print("::error::AndroidManifest.xml has no closing application tag")
+                  sys.exit(1)
+              text = text.replace("</application>", receiver + "    </application>", 1)
+              open(manifest, "w").write(text)
+              print("Small widget registered in manifest")
+          else:
+              print("Small widget already registered")
+          def set_attr(content, name, value):
+              pattern = r'android:' + name + r'="[^"]*"'
+              if re.search(pattern, content):
+                  return re.sub(pattern, 'android:%s="%s"' % (name, value), content, count=1)
+              return content.replace(
+                  "<appwidget-provider",
+                  '<appwidget-provider\n    android:%s="%s"' % (name, value), 1)
+          for path in glob.glob(os.path.join(project, "app/src/main/res/xml/*.xml")):
+              if path.endswith("widget_balance_small_info.xml"):
+                  continue
+              content = open(path).read()
+              if "appwidget-provider" not in content:
+                  continue
+              content = set_attr(content, "resizeMode", "horizontal|vertical")
+              content = set_attr(content, "minResizeWidth", "250dp")
+              content = set_attr(content, "minResizeHeight", "110dp")
+              open(path, "w").write(content)
+              print("Widget resize updated:", path)
+          PYEOF
+          grep -A2 -B2 BalanceWidgetSmall "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+
       - name: Register app module
         run: |
           if grep -Eq "include.*['\"]:?app['\"]" "$SETTINGS_FILE"; then
@@ -71,10 +118,10 @@ jobs:
           fi
           cat "$SETTINGS_FILE"
 
-      - name: Set version 1.2.5
+      - name: Set version 1.3.0
         run: |
           perl -i -pe 's/(versionCode\s*=?\s*)(\d+)/$1 . ($2 + 1)/e' "$APP_GRADLE"
-          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.2.5\""/e' "$APP_GRADLE"
+          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.3.0\""/e' "$APP_GRADLE"
           grep -E "versionCode|versionName" "$APP_GRADLE" || true
 
       - name: Fix duplicate Kotlin
@@ -105,9 +152,9 @@ jobs:
         run: cd "$PROJECT_DIR" && gradle :app:assembleDebug
 
       - name: Rename with release number
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.2.5.apk
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.3.0.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-v1.2.5
-          path: travel-balance-v1.2.5.apk
+          name: travel-balance-v1.3.0
+          path: travel-balance-v1.3.0.apk
