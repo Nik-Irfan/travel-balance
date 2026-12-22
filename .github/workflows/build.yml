@@ -20,10 +20,10 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Unzip old project and v1.3.1 update
+      - name: Unzip old project and v1.3.2 update
         run: |
           unzip -o travel-balance-project-v1.1.1.zip -d extracted
-          unzip -o travel-balance-v1.3.1-update.zip -d update
+          unzip -o travel-balance-v1.3.2-update.zip -d update
           echo "--- gradle files in zip ---"
           find extracted -name "*.gradle" -o -name "*.gradle.kts" | sort
           MANIFEST=$(find extracted -path "*/app/src/main/AndroidManifest.xml" | awk '{print length, $0}' | sort -n | cut -d' ' -f2- | head -1)
@@ -61,13 +61,14 @@ jobs:
           cp -r update/app/src/main/. "$DIR/app/src/main/"
           ls "$DIR/app/src/main/java/com/nikirfan/travelbalance/"
 
-      - name: Register small widget
+      - name: Register small widget and analytics
         run: |
           python3 - <<'PYEOF'
           import glob, os, re, sys
           project = os.environ["PROJECT_DIR"]
           manifest = os.path.join(project, "app/src/main/AndroidManifest.xml")
           text = open(manifest).read()
+          changed = False
           if "BalanceWidgetSmall" not in text:
               receiver = (
                   '        <receiver android:name=".BalanceWidgetSmall" '
@@ -83,10 +84,25 @@ jobs:
                   print("::error::AndroidManifest.xml has no closing application tag")
                   sys.exit(1)
               text = text.replace("</application>", receiver + "    </application>", 1)
-              open(manifest, "w").write(text)
+              changed = True
               print("Small widget registered in manifest")
           else:
               print("Small widget already registered")
+          if "AnalyticsActivity" not in text:
+              activity = (
+                  '        <activity android:name=".AnalyticsActivity" '
+                  'android:exported="false" android:label="Analytics" />\n'
+              )
+              if "</application>" not in text:
+                  print("::error::AndroidManifest.xml has no closing application tag")
+                  sys.exit(1)
+              text = text.replace("</application>", activity + "    </application>", 1)
+              changed = True
+              print("Analytics registered in manifest")
+          else:
+              print("Analytics already registered")
+          if changed:
+              open(manifest, "w").write(text)
           def set_attr(content, name, value):
               pattern = r'android:' + name + r'="[^"]*"'
               if re.search(pattern, content):
@@ -106,7 +122,7 @@ jobs:
               open(path, "w").write(content)
               print("Widget resize updated:", path)
           PYEOF
-          grep -A2 -B2 BalanceWidgetSmall "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          grep -E "BalanceWidgetSmall|AnalyticsActivity" "$PROJECT_DIR/app/src/main/AndroidManifest.xml"
 
       - name: Register app module
         run: |
@@ -118,10 +134,10 @@ jobs:
           fi
           cat "$SETTINGS_FILE"
 
-      - name: Set version 1.3.1
+      - name: Set version 1.3.2
         run: |
-          perl -i -pe 's/(versionCode\s*=?\s*)\d+/${1}131/' "$APP_GRADLE"
-          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.3.1\""/e' "$APP_GRADLE"
+          perl -i -pe 's/(versionCode\s*=?\s*)\d+/${1}132/' "$APP_GRADLE"
+          perl -i -pe 's/(versionName\s*=?\s*")[^"]*"/$1 . "1.3.2\""/e' "$APP_GRADLE"
           grep -E "versionCode|versionName" "$APP_GRADLE" || true
 
       - name: Fix duplicate Kotlin
@@ -152,9 +168,9 @@ jobs:
         run: cd "$PROJECT_DIR" && gradle :app:assembleDebug
 
       - name: Rename with release number
-        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.3.1.apk
+        run: cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" travel-balance-v1.3.2.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: travel-balance-v1.3.1
-          path: travel-balance-v1.3.1.apk
+          name: travel-balance-v1.3.2
+          path: travel-balance-v1.3.2.apk
